@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fresher Job Feed</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --line: #2a2f3a;
+    --text: #e8eaf0;
+    --muted: #9aa3b2;
+    --accent: #5b8cff;
+    --accent-weak: #1d2740;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  header h1 { font-size: 1.35rem; margin: 4px 0 2px; }
+  header p { color: var(--muted); margin: 0 0 14px; font-size: .9rem; }
+
+  /* Controls: mobile-first, stacked; side-by-side on wider screens */
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    padding: 10px 0;
+    z-index: 5;
+  }
+  .field label { display: block; font-size: .72rem; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%; padding: 11px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+    font-size: 16px; /* >=16px avoids iOS zoom-on-focus */
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .toggle { display: flex; align-items: center; gap: 8px; padding-top: 22px; }
+  .toggle input { width: auto; }
+  .toggle label { text-transform: none; letter-spacing: 0; font-size: .9rem; color: var(--text); margin: 0; }
+
+  .status { color: var(--muted); font-size: .85rem; margin: 6px 2px 12px; }
+
+  /* Table: real table on wide screens, stacked cards on phones */
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line);
+  }
+  tbody td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr:hover { background: var(--panel); }
+  .role { font-weight: 600; }
+  .company { color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px;
+    background: var(--accent-weak); color: #bcd0ff; font-size: .78rem; white-space: nowrap; }
+  a.apply { color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }
+  a.apply:hover { text-decoration: underline; }
+
+  @media (max-width: 640px) {
+    thead { display: none; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    tbody tr {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 10px;
+    }
+    tbody td { border: none; padding: 3px 0; }
+    tbody td::before {
+      content: attr(data-label); display: inline-block; min-width: 92px;
+      color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+    }
+    td.role-cell { padding-bottom: 8px; }
+    td.role-cell::before { display: none; }
+    td.role-cell .role { font-size: 1.05rem; }
+  }
+  @media (min-width: 560px) {
+    .controls { grid-template-columns: 1fr 1fr auto; align-items: end; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Fresher Job Feed</h1>
+      <p>Entry-level roles (0–1 yrs), newest first.</p>
+    </header>
+
+    <div class="controls">
+      <div class="field">
+        <label for="city">City</label>
+        <select id="city"><option value="">All cities</option></select>
+      </div>
+      <div class="field">
+        <label for="q">Search role</label>
+        <input id="q" type="search" placeholder="e.g. analyst, engineer" autocomplete="off" />
+      </div>
+      <div class="toggle field">
+        <input id="fresher" type="checkbox" checked />
+        <label for="fresher">Freshers only</label>
+      </div>
+    </div>
+
+    <div class="status" id="status">Loading…</div>
+
+    <table>
+      <thead>
+        <tr><th>Role</th><th>City</th><th>Experience</th><th>Posted</th><th></th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function fetchJobs() {
+    const params = new URLSearchParams();
+    if ($("city").value) params.set("city", $("city").value);
+    if ($("q").value.trim()) params.set("q", $("q").value.trim());
+    params.set("fresher_only", $("fresher").checked ? "true" : "false");
+    $("status").textContent = "Loading…";
+    try {
+      const res = await fetch("/jobs?" + params.toString());
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      render(await res.json());
+    } catch (e) {
+      $("status").textContent = "Could not load jobs (" + e.message + "). Is the server running?";
+      $("rows").innerHTML = "";
+    }
+  }
+
+  function render(jobs) {
+    $("status").textContent = jobs.length
+      ? jobs.length + (jobs.length === 1 ? " job" : " jobs")
+      : "No jobs match your filters.";
+    $("rows").innerHTML = jobs.map(j => `
+      <tr>
+        <td class="role-cell" data-label="Role">
+          <div class="role">${esc(j.title)}</div>
+          <div class="company">${esc(j.company)}</div>
+        </td>
+        <td data-label="City">${esc(j.city)}</td>
+        <td data-label="Experience"><span class="pill">${esc(j.experience)}</span></td>
+        <td data-label="Posted">${esc(j.posted_on || "")}</td>
+        <td data-label=""><a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">Apply →</a></td>
+      </tr>`).join("");
+  }
+
+  // Build the city dropdown once from the full fresher feed.
+  async function initCities() {
+    try {
+      const res = await fetch("/jobs?fresher_only=false");
+      const all = await res.json();
+      const cities = [...new Set(all.map(j => j.city))].sort();
+      $("city").insertAdjacentHTML("beforeend",
+        cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(""));
+    } catch { /* dropdown still works with "All cities" */ }
+  }
+
+  let t;
+  const debounced = () => { clearTimeout(t); t = setTimeout(fetchJobs, 200); };
+  $("city").addEventListener("change", fetchJobs);
+  $("fresher").addEventListener("change", fetchJobs);
+  $("q").addEventListener("input", debounced);
+
+  initCities();
+  fetchJobs();
+</script>
+</body>
+</html>
