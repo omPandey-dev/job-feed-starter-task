@@ -10,9 +10,12 @@ from flask import Flask, jsonify, request, send_from_directory
 
 from jobfeed.feed import load, search
 
-app = Flask(__name__, static_folder="web", static_url_path="")
+BASE = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(BASE, "web")
 
-JOBS = load("data/jobs.json")
+app = Flask(__name__, static_folder=WEB, static_url_path="")
+
+JOBS = load(os.path.join(BASE, "data", "jobs.json"))
 
 
 def _as_bool(value, default=True):
@@ -34,7 +37,7 @@ def jobs():
 
 @app.get("/")
 def index():
-    return send_from_directory("web", "index.html")
+    return send_from_directory(WEB, "index.html")
 
 
 if __name__ == "__main__":
