@@ -1,0 +1,9 @@
+.venv
+venv
+.git
+tests
+.claude
+__pycache__
+*.pyc
+.pytest_cache
+.env.local

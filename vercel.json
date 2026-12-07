@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/index.py": {
-      "includeFiles": "{data,web}/**"
+      "includeFiles": "{data,web,jobfeed}/**"
     }
   },
   "rewrites": [
