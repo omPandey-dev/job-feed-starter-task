@@ -1,10 +1,12 @@
 {
-  "functions": {
-    "api/index.py": {
-      "includeFiles": "{data,web,jobfeed}/**"
+  "builds": [
+    {
+      "src": "api/index.py",
+      "use": "@vercel/python",
+      "config": { "includeFiles": ["data/**", "web/**", "jobfeed/**"] }
     }
-  },
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/api" }
+  ],
+  "routes": [
+    { "src": "/(.*)", "dest": "api/index.py" }
   ]
 }
